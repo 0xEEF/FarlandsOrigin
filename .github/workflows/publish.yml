@@ -121,7 +121,9 @@ jobs:
           project: ${{ secrets.MODRINTH_PROJECT_ID }}
           version: ${{ steps.version.outputs.value }}
           changelog: ${{ steps.changelog.outputs.text }}
-          loaders: paper, folia
+          loaders: |-
+            paper
+            folia
           game-versions: '["26.3", "26.4"]'
           environment: server_only
           files: farlandsorigin/build/libs/farlandsorigin-${{ steps.version.outputs.value }}.jar

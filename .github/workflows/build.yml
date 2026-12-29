@@ -1,0 +1,64 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build plugin jar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Paper 26.2+ dev bundles (and the server itself) run on JDK 25+.
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      # shadowJar's output (classifier '') is the deployable jar - since 26.1
+      # Paper ships unobfuscated, there is no reobf step.
+      - name: Build with Gradle
+        working-directory: farlandsorigin
+        run: ./gradlew --no-daemon shadowJar
+
+      - name: Verify jar contents
+        run: |
+          JAR=$(find farlandsorigin/build/libs -maxdepth 1 -name 'farlandsorigin-*.jar' -print -quit)
+          test -n "$JAR"
+          echo "Built: $JAR"
+          # Plugin entry points.
+          unzip -l "$JAR" | grep -q 'paper-plugin.yml'
+          unzip -l "$JAR" | grep -q 'dev/xeaf/farlandsorigin/FarlandsOrigin.class'
+          unzip -l "$JAR" | grep -q 'dev/xeaf/farlandsorigin/FarlandsOriginBootstrap.class'
+          # The BlendedNoiseHook .class is spliced into NMS by the agent at
+          # runtime - without it in the jar, the java agent fails.
+          unzip -l "$JAR" | grep -q 'dev/xeaf/farlandsorigin/BlendedNoiseHook.class'
+          # Bundled fallback datapack copy the installer falls back to.
+          unzip -l "$JAR" | grep -q 'data/farlandsorigin/worldgen/density_function/old_overworld_noise.json'
+          # ASM must be shaded in - the jar doubles as its own -javaagent.
+          unzip -l "$JAR" | grep -q 'org/objectweb/asm/ClassWriter.class'
+          # Agent manifest wiring.
+          unzip -p "$JAR" META-INF/MANIFEST.MF | tr -d '\r' | grep -q 'Premain-Class: dev.xeaf.farlandsorigin.FarlandsOriginAgent'
+
+      - name: Upload jar
+        uses: actions/upload-artifact@v7
+        with:
+          name: FarlandsOrigin
+          path: farlandsorigin/build/libs/farlandsorigin-*.jar
+          if-no-files-found: error

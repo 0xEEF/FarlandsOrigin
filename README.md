@@ -3,10 +3,11 @@
 Port of [ThePotatoArchivist's ClassicFarlands](https://github.com/ThePotatoArchivist/ClassicFarlands)
 (MIT licensed - `LICENSE` carried over unmodified) from Fabric to Paper/Folia.
 
-**This build targets Minecraft 26.3 and newer.** 26.3 rewrote Minecraft's
-density function system, so it does not load on 26.2 or older - on those, keep
-using a 1.0.x build (the bootstrapper detects this and stops with a clear
-message instead of a `NoClassDefFoundError`).
+**This build targets Minecraft 26.3 and newer - built against Paper 26.4**
+(the oldest supported line is 26.3: it rewrote Minecraft's density function
+system, so it does not load on 26.2 or older - on those, keep using a 1.0.x
+build; the bootstrapper detects this and stops with a clear message instead of
+a `NoClassDefFoundError`).
 
 **Read this file before deploying.** This is not a "recompile against another
 API" port. Fabric gives mods things Paper's plugin API does not: bytecode
@@ -40,7 +41,7 @@ replaces those.
 2. Put the jar in `plugins/`.
 3. **Add the java agent flag** to your start command, *before* `-jar`:
    ```
-   java -javaagent:plugins/farlandsorigin-<version>.jar -Xmx2G -jar folia-26.3-<build>.jar nogui
+   java -javaagent:plugins/farlandsorigin-<version>.jar -Xmx2G -jar folia-26.4-<build>.jar nogui
    ```
    This cannot be done from inside the plugin: agents are fixed at JVM
    launch, before any server class loads. Without it you get vanilla terrain.
@@ -130,6 +131,17 @@ Verified in the environment that produced this version:
 - The datapack generation, end-to-end, against the real 26.3 data files
   (`tools/build_datapack.py`, same algorithm as the Java installer).
 - Every NMS signature the plugin touches was checked against the 26.3 source.
+- Rebuilt for 26.4 with **no source changes**: compiles clean against the
+  26.4 dev bundle, and the string-addressed hook points were re-checked in the
+  26.4 server jar itself (`BlendedNoise.compileSampler(RandomSource)` and
+  `SharedConstants.DEBUG_ENABLE_FARLANDS` both still present). 26.4's
+  worldgen changes (`interpolated` -> `upscale`, `gradient` vertical anchors,
+  new `domain_warp`, `default_block` removal) touch things this plugin never
+  references. The installer only emits `range_choice` + its own `radius_check`
+  type, and vanilla 26.4's `overworld/final_density` still has the
+  `sloped_cheese` range-choice the installer edits, so the derived datapack
+  stays correct. The pack-format number is read from the running game
+  (26.4 = data 129).
 
 **Not** verified here (needs a real 26.3 server): the Java installer itself
 and the registry registration were type-checked but not executed against the
